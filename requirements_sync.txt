@@ -1,0 +1,17 @@
+# Cruise Logs Sync Tool - Python Requirements
+# Install with: pip install -r requirements_sync.txt
+
+# Database connectivity
+pymysql>=1.0.0
+
+# Built-in modules (no installation needed):
+# - sqlite3 (SQLite database access)
+# - hashlib (MD5 checksum generation)
+# - json (JSON parsing and formatting)
+# - datetime (Date/time handling)
+# - decimal (Decimal number precision)
+# - getpass (Secure password input)
+# - argparse (Command line argument parsing)
+# - pathlib (Path handling)
+# - sys, os (System operations)
+# - typing (Type hints)
