@@ -13,6 +13,8 @@ The sync tool handles complex data type conversions, maintains data integrity, a
 ## 🚀 Quick Start
 
 ### 1. Installation
+
+#### Linux/macOS
 ```bash
 # Copy the essential files to your sync directory
 cp cruise_logs_sync.py sync_cruise_logs.sh /path/to/your/sync/directory
@@ -28,7 +30,23 @@ chmod +x cruise_logs_sync.py sync_cruise_logs.sh
 ./setup_sync_tool.sh
 ```
 
+#### Windows (Field Laptop)
+```cmd
+# Copy files to your sync directory
+copy cruise_logs_sync.py C:\sync\
+copy sync_cruise_logs.sh C:\sync\
+cd C:\sync
+
+# Install Python dependencies (assuming Python/pip already installed)
+pip install pymysql
+
+# Run directly with Python (no chmod needed on Windows)
+python cruise_logs_sync.py status
+```
+
 ### 2. Basic Usage
+
+#### Linux/macOS
 ```bash
 # Check sync status
 ./sync_cruise_logs.sh status
@@ -41,6 +59,21 @@ chmod +x cruise_logs_sync.py sync_cruise_logs.sh
 
 # Sync only specific tables
 ./sync_cruise_logs.sh sync --tables spool_inventory Cruise_Info
+```
+
+#### Windows
+```cmd
+# Check sync status
+python cruise_logs_sync.py status
+
+# Preview what would be synced (safe)
+python cruise_logs_sync.py --dry-run
+
+# Perform actual synchronization
+python cruise_logs_sync.py sync
+
+# Sync only specific tables
+python cruise_logs_sync.py sync --tables spool_inventory Cruise_Info
 ```
 
 ## ✨ Key Features
@@ -74,7 +107,7 @@ chmod +x cruise_logs_sync.py sync_cruise_logs.sh
 
 ### Required Software
 - **Python 3.6+** with pip
-- **bash** shell
+- **bash** shell (Linux/macOS) or **Command Prompt/PowerShell** (Windows)
 - **Network access** to cutter.pmel.noaa.gov:3306
 
 ### Python Dependencies
@@ -114,7 +147,7 @@ Total: 24,848 rows
 
 ### Command Line Interface
 
-#### Shell Launcher (`sync_cruise_logs.sh`)
+#### Linux/macOS - Shell Launcher (`sync_cruise_logs.sh`)
 ```bash
 # Basic commands
 ./sync_cruise_logs.sh status     # Show sync status
@@ -126,9 +159,21 @@ Total: 24,848 rows
 ./sync_cruise_logs.sh sync --tables table1 table2
 ```
 
-#### Direct Python Interface (`cruise_logs_sync.py`)
-```bash
+#### Windows - Direct Python Interface (`cruise_logs_sync.py`)
+```cmd
 # Status check
+python cruise_logs_sync.py status
+
+# Dry run with specific tables
+python cruise_logs_sync.py --dry-run --tables spool_inventory
+
+# Full sync with custom log file
+python cruise_logs_sync.py sync --log-file custom_sync.log
+```
+
+#### Cross-Platform - Direct Python Interface
+```bash
+# Status check (use 'python' on Windows, 'python3' on Linux/macOS)
 python3 cruise_logs_sync.py status
 
 # Dry run with specific tables
@@ -142,23 +187,22 @@ python3 cruise_logs_sync.py sync --log-file custom_sync.log
 
 #### General Diagnostics
 ```bash
-# Analyze sync differences for a table
+# Linux/macOS
 python3 sync_diagnostic.py spool_inventory
-
-# Find all differences in a table
 python3 find_sync_differences.py deployments_normalized --limit 100
 
-# Debug idempotency issues
-python3 debug_sync_idempotency.py recoveries_normalized
+# Windows  
+python sync_diagnostic.py spool_inventory
+python find_sync_differences.py deployments_normalized --limit 100
 ```
 
 #### Status Monitoring
 ```bash
-# Quick status check
+# Linux/macOS
 python3 check_mariadb_status.py
 
-# Detailed sync analysis
-python3 find_sync_differences.py
+# Windows
+python check_mariadb_status.py
 ```
 
 ## 🔧 Configuration
