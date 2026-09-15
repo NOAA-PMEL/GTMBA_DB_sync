@@ -21,7 +21,7 @@ from datetime import datetime, date
 from decimal import Decimal
 
 # Configuration
-SQLITE_DB_PATH = os.path.expanduser("~/Github/Cruise_Logs/Cruise_Logs.db")
+SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
 MARIADB_CONFIG = {
     'host': 'cutter.pmel.noaa.gov',
     'user': 'atlas_adm',

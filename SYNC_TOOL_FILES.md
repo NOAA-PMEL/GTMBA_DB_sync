@@ -55,7 +55,7 @@ bash         # Bash shell (for launcher script)
 ## 📊 DATABASE REQUIREMENTS
 
 ### SQLite Database
-- **Location**: `~/Github/Cruise_Logs/Cruise_Logs.db`
+- **Location**: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db`
 - **Required**: Must exist and be readable
 - **Version**: Any SQLite3 compatible version
 
@@ -162,7 +162,7 @@ python3 debug_sync_idempotency.py [table_name]
 ### Database Paths (in cruise_logs_sync.py)
 ```python
 # SQLite database location
-SQLITE_DB_PATH = os.path.expanduser("~/Github/Cruise_Logs/Cruise_Logs.db")
+SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
 
 # MariaDB connection settings
 MARIADB_CONFIG = {

@@ -10,7 +10,7 @@ from getpass import getpass
 
 def check_sqlite_tables():
     """Check SQLite database tables and row counts"""
-    db_path = os.path.expanduser("~/Github/Cruise_Logs/Cruise_Logs.db")
+    db_path = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
     if not os.path.exists(db_path):
         print(f"SQLite database not found: {db_path}")
         return {}

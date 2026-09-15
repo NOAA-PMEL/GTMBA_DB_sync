@@ -38,7 +38,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple, Any, Optional
 
 # Configuration
-SQLITE_DB_PATH = os.path.expanduser("~/Github/Cruise_Logs/Cruise_Logs.db")
+SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
 MARIADB_CONFIG = {
     'host': 'cutter.pmel.noaa.gov',
     'user': 'atlas_adm',
@@ -667,7 +667,7 @@ EXAMPLES:
   %(prog)s --direction auto         # Auto-detect sync direction (future)
 
 DATABASES:
-  SQLite:  ~/Github/Cruise_Logs/Cruise_Logs.db
+  SQLite:  ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
   MariaDB: atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs
 
 The tool synchronizes oceanographic research data between your local SQLite

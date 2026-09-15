@@ -44,7 +44,7 @@ EXAMPLES:
     $0 sync --tables Cruise_Info spool_inventory
 
 DATABASES:
-    Local:  ~/Github/Cruise_Logs/Cruise_Logs.db
+    Local:  ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
     Remote: atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs
 
 The sync tool keeps your local SQLite database synchronized with
@@ -61,7 +61,7 @@ check_requirements() {
     fi
 
     # Check if SQLite database exists
-    SQLITE_DB="$HOME/Github/Cruise_Logs/Cruise_Logs.db"
+    SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
     if [[ ! -f "$SQLITE_DB" ]]; then
         echo -e "${YELLOW}⚠️  Warning: SQLite database not found at $SQLITE_DB${NC}"
         echo "Make sure the Cruise_Logs repository is cloned and the database exists."

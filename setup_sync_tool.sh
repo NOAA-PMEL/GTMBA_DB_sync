@@ -146,7 +146,7 @@ check_databases() {
     print_step "Checking database access..."
 
     # Check SQLite database
-    SQLITE_DB="$HOME/Github/Cruise_Logs/Cruise_Logs.db"
+    SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
     if [[ -f "$SQLITE_DB" ]]; then
         print_success "SQLite database found: $SQLITE_DB"
     else

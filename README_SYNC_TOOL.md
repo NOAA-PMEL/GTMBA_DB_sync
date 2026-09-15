@@ -5,7 +5,7 @@ A robust, intelligent synchronization tool for keeping SQLite and MariaDB databa
 ## 🌊 Overview
 
 This tool synchronizes the Cruise_Logs database between:
-- **Local SQLite**: `~/Github/Cruise_Logs/Cruise_Logs.db` (laptop/workstation)
+- **Local SQLite**: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db` (laptop/workstation)
 - **Remote MariaDB**: `atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs` (server)
 
 The sync tool handles complex data type conversions, maintains data integrity, and provides comprehensive logging for all operations.
@@ -212,7 +212,7 @@ Edit `cruise_logs_sync.py` to customize database locations:
 
 ```python
 # SQLite database location
-SQLITE_DB_PATH = os.path.expanduser("~/Github/Cruise_Logs/Cruise_Logs.db")
+SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
 
 # MariaDB connection settings
 MARIADB_CONFIG = {
