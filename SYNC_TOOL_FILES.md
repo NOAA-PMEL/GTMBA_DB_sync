@@ -178,6 +178,8 @@ MARIADB_CONFIG = {
 SYNC_TABLES = [
     'Cruise_Info',
     'spool_inventory',
+    'nylon_inventory',
+    'release_inventory',
     'deployments_normalized',
     'recoveries_normalized',
     'releases',
@@ -186,7 +188,8 @@ SYNC_TABLES = [
     'nylon_recovery',
     'adcp_dep',
     'adcp_rec',
-    'adcp_rec2'
+    'adcp_rec2',
+    'db_version'
 ]
 ```
 

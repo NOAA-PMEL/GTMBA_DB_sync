@@ -129,7 +129,9 @@ sqlite3, hashlib, json, datetime, decimal, getpass, argparse, pathlib
 The tool synchronizes these 11 tables:
 ```
 ✅ Cruise_Info              (371 rows)
-✅ spool_inventory          (1,713 rows) 
+✅ spool_inventory          (1,713 rows)
+✅ nylon_inventory          (1,723 rows)
+✅ release_inventory        (569 rows)
 ✅ deployments_normalized   (1,460 rows)
 ✅ recoveries_normalized    (1,617 rows)
 ✅ releases                 (1,338 rows)
@@ -139,6 +141,7 @@ The tool synchronizes these 11 tables:
 ✅ adcp_dep                 (127 rows)
 ✅ adcp_rec                 (123 rows)
 ✅ adcp_rec2                (130 rows)
+✅ db_version               (1 row)
 
 Total: 24,848 rows
 ```
