@@ -43,8 +43,12 @@ EXAMPLES:
     $0 dry-run                  # Preview changes
     $0 sync --tables Cruise_Info spool_inventory
 
-DATABASES:
-    Local:  ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
+DATABASE PATH:
+    Resolved automatically (see db_config.py). Set CRUISE_LOGS_DB_PATH to
+    override it, or pass --db-path directly to cruise_logs_sync.py.
+    Default on macOS/Linux: ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
+    Default on Windows:     ~\Cruise_Logs\Cruise_Logs.db
+
     Remote: atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs
 
 The sync tool keeps your local SQLite database synchronized with
@@ -60,11 +64,17 @@ check_requirements() {
         exit 1
     fi
 
-    # Check if SQLite database exists
-    SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
+    # Check if SQLite database exists (honor CRUISE_LOGS_DB_PATH override,
+    # same as db_config.py does for the Python tools)
+    if [[ -n "$CRUISE_LOGS_DB_PATH" ]]; then
+        SQLITE_DB="$CRUISE_LOGS_DB_PATH"
+    else
+        SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
+    fi
     if [[ ! -f "$SQLITE_DB" ]]; then
         echo -e "${YELLOW}⚠️  Warning: SQLite database not found at $SQLITE_DB${NC}"
-        echo "Make sure the Cruise_Logs repository is cloned and the database exists."
+        echo "Make sure the Cruise_Logs repository is cloned and the database exists,"
+        echo "or set CRUISE_LOGS_DB_PATH to the correct location."
         echo ""
     fi
 

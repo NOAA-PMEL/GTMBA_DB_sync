@@ -5,10 +5,34 @@ A robust, intelligent synchronization tool for keeping SQLite and MariaDB databa
 ## 🌊 Overview
 
 This tool synchronizes the Cruise_Logs database between:
-- **Local SQLite**: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db` (laptop/workstation)
+- **Local SQLite**: path is resolved automatically per machine (see "Cross-Platform Database Path" below)
+  - macOS/Linux default: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db`
+  - Windows default: `~\Cruise_Logs\Cruise_Logs.db` (e.g. `C:\Users\lake\Cruise_Logs\Cruise_Logs.db`)
 - **Remote MariaDB**: `atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs` (server)
 
-The sync tool handles complex data type conversions, maintains data integrity, and provides comprehensive logging for all operations.
+The sync tool handles complex data type conversions, maintains data integrity, and provides comprehensive logging for all operations. The core Python logic (`sqlite3`, `pymysql`, etc.) is fully cross-platform and runs identically on macOS, Linux, and Windows.
+
+## 🖥️ Cross-Platform Database Path
+
+All scripts import the SQLite path from `db_config.py`, which resolves it in this order:
+
+1. **`CRUISE_LOGS_DB_PATH` environment variable** - set this if your database lives somewhere other than the defaults below (recommended for Windows machines with a non-standard layout)
+2. **`--db-path` command-line argument** (supported by `cruise_logs_sync.py` and the launcher scripts) - overrides everything for a single run
+3. **OS-specific default**:
+   - Windows: `~\Cruise_Logs\Cruise_Logs.db`
+   - macOS/Linux: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db`
+
+**Example (Windows, PowerShell), if your database is at `C:\Users\lake\Cruise_Logs\Cruise_Logs.db`:**
+```powershell
+# This matches the Windows default already, so no action needed. If your
+# path differs, set the environment variable permanently:
+[System.Environment]::SetEnvironmentVariable('CRUISE_LOGS_DB_PATH', 'C:\Users\lake\Cruise_Logs\Cruise_Logs.db', 'User')
+```
+
+**Example (Windows, Command Prompt), one-off override:**
+```cmd
+python cruise_logs_sync.py sync --db-path "C:\Users\lake\Cruise_Logs\Cruise_Logs.db"
+```
 
 ## 🚀 Quick Start
 
@@ -32,17 +56,26 @@ chmod +x cruise_logs_sync.py sync_cruise_logs.sh
 
 #### Windows (Field Laptop)
 ```cmd
-# Copy files to your sync directory
-copy cruise_logs_sync.py C:\sync\
-copy sync_cruise_logs.sh C:\sync\
+REM Copy the whole GTMBA_DB_sync folder (scripts + db_config.py are
+REM required together) to your sync directory
+xcopy /E /I GTMBA_DB_sync C:\sync
 cd C:\sync
 
-# Install Python dependencies (assuming Python/pip already installed)
+REM Install Python dependencies (assuming Python/pip already installed)
 pip install pymysql
 
-# Run directly with Python (no chmod needed on Windows)
+REM Run with the native Windows launcher (Command Prompt)
+sync_cruise_logs.bat status
+
+REM ...or with PowerShell
+.\sync_cruise_logs.ps1 status
+
+REM ...or call the Python script directly (works everywhere)
 python cruise_logs_sync.py status
 ```
+
+> **Note:** `db_config.py` must be copied alongside `cruise_logs_sync.py` and the
+> other `.py` scripts - they import the shared path/config logic from it.
 
 ### 2. Basic Usage
 
@@ -63,18 +96,28 @@ python cruise_logs_sync.py status
 
 #### Windows
 ```cmd
-# Check sync status
+REM Using the native launcher (Command Prompt)
+sync_cruise_logs.bat status
+sync_cruise_logs.bat dry-run
+sync_cruise_logs.bat sync
+sync_cruise_logs.bat sync --tables spool_inventory Cruise_Info
+
+REM ...or PowerShell
+.\sync_cruise_logs.ps1 status
+.\sync_cruise_logs.ps1 dry-run
+.\sync_cruise_logs.ps1 sync
+
+REM ...or call Python directly
 python cruise_logs_sync.py status
-
-# Preview what would be synced (safe)
 python cruise_logs_sync.py --dry-run
-
-# Perform actual synchronization
 python cruise_logs_sync.py sync
-
-# Sync only specific tables
 python cruise_logs_sync.py sync --tables spool_inventory Cruise_Info
+python cruise_logs_sync.py sync --db-path "C:\Users\lake\Cruise_Logs\Cruise_Logs.db"
 ```
+
+> If running `.ps1` scripts fails with an execution-policy error, run PowerShell
+> as yourself (not admin needed) and allow local scripts once:
+> `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`
 
 ## ✨ Key Features
 

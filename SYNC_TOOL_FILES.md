@@ -7,15 +7,16 @@ This document lists all the essential programs and files needed to run the Cruis
 ### Required Files (Must Have)
 ```
 cruise_logs_sync.py          # Main sync application (Python)
-sync_cruise_logs.sh          # Shell launcher script (Bash)
+db_config.py                 # Shared cross-platform DB path/config (imported by the .py tools)
+sync_cruise_logs.sh          # Shell launcher script (Bash - macOS/Linux/Git Bash/WSL)
+sync_cruise_logs.bat         # Launcher script (Windows Command Prompt)
+sync_cruise_logs.ps1         # Launcher script (Windows PowerShell)
 ```
 
 ### Optional Diagnostic Files (Recommended)
 ```
 sync_diagnostic.py           # Diagnostic tool for troubleshooting
-find_sync_differences.py     # Tool to identify specific sync differences
-debug_sync_idempotency.py    # Tool to debug idempotency issues
-check_mariadb_status.py      # Quick status checker
+show_table_columns.py        # Quick table/column inspector
 ```
 
 ## 🐍 PYTHON DEPENDENCIES
@@ -42,20 +43,24 @@ sys, os      # System operations
 ## 🖥️ SYSTEM REQUIREMENTS
 
 ### Operating System
-- **Linux** (primary support)
-- **macOS** (tested and working)
-- **Windows** (should work with minor modifications)
+- **Linux** (fully supported)
+- **macOS** (fully supported)
+- **Windows** (fully supported - use `sync_cruise_logs.bat` or `sync_cruise_logs.ps1`,
+  or call `python cruise_logs_sync.py` directly; no Bash required)
 
 ### Required System Programs
 ```bash
-python3      # Python 3.6+ interpreter
-bash         # Bash shell (for launcher script)
+python3      # Python 3.6+ interpreter (on Windows, the "python" command)
+bash         # Only needed if using sync_cruise_logs.sh (macOS/Linux/Git Bash/WSL)
 ```
 
 ## 📊 DATABASE REQUIREMENTS
 
 ### SQLite Database
-- **Location**: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db`
+- **Location**: resolved automatically by `db_config.py` per machine:
+  - macOS/Linux default: `~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db`
+  - Windows default: `~\Cruise_Logs\Cruise_Logs.db` (e.g. `C:\Users\lake\Cruise_Logs\Cruise_Logs.db`)
+  - Override anytime with the `CRUISE_LOGS_DB_PATH` environment variable or `--db-path`
 - **Required**: Must exist and be readable
 - **Version**: Any SQLite3 compatible version
 
@@ -75,11 +80,15 @@ cd ~/cruise-sync
 
 ### 2. Copy Essential Files
 ```bash
-# Copy these files to your sync directory:
+# Copy these files to your sync directory (db_config.py is required -
+# all the .py tools import the shared path/config logic from it):
 cruise_logs_sync.py
-sync_cruise_logs.sh
+db_config.py
+sync_cruise_logs.sh         # macOS/Linux/Git Bash/WSL
+sync_cruise_logs.bat        # Windows Command Prompt
+sync_cruise_logs.ps1        # Windows PowerShell
 sync_diagnostic.py          # optional but recommended
-find_sync_differences.py    # optional but recommended
+show_table_columns.py       # optional but recommended
 ```
 
 ### 3. Install Dependencies
@@ -100,7 +109,7 @@ chmod +x sync_cruise_logs.sh
 
 ## 📋 USAGE EXAMPLES
 
-### Basic Operations
+### Basic Operations (macOS/Linux)
 ```bash
 # Check sync status
 ./sync_cruise_logs.sh status
@@ -115,16 +124,31 @@ chmod +x sync_cruise_logs.sh
 ./sync_cruise_logs.sh sync --tables spool_inventory Cruise_Info
 ```
 
+### Basic Operations (Windows)
+```cmd
+REM Command Prompt
+sync_cruise_logs.bat status
+sync_cruise_logs.bat dry-run
+sync_cruise_logs.bat sync
+sync_cruise_logs.bat sync --tables spool_inventory Cruise_Info
+
+REM PowerShell
+.\sync_cruise_logs.ps1 status
+.\sync_cruise_logs.ps1 dry-run
+.\sync_cruise_logs.ps1 sync
+
+REM Direct Python (works on any OS)
+python cruise_logs_sync.py status
+python cruise_logs_sync.py sync --db-path "C:\Users\lake\Cruise_Logs\Cruise_Logs.db"
+```
+
 ### Diagnostic Operations
 ```bash
 # Diagnose sync differences
 python3 sync_diagnostic.py [table_name]
 
-# Find specific differences
-python3 find_sync_differences.py [table_name] --limit 100
-
-# Debug idempotency issues
-python3 debug_sync_idempotency.py [table_name]
+# Inspect table/column structure
+python3 show_table_columns.py
 ```
 
 ## 🗂️ FILE DESCRIPTIONS
@@ -136,33 +160,46 @@ python3 debug_sync_idempotency.py [table_name]
 - **Size**: ~620 lines
 - **Dependencies**: pymysql, sqlite3, hashlib
 
+### `db_config.py`
+- **Purpose**: Shared, cross-platform database path/config resolution
+- **Language**: Python 3
+- **Features**: Resolves `SQLITE_DB_PATH` (env var → OS default) and holds `MARIADB_CONFIG`
+- **Dependencies**: None (standard library only)
+- **Used by**: `cruise_logs_sync.py`, `sync_diagnostic.py`, `show_table_columns.py`
+
 ### `sync_cruise_logs.sh`
-- **Purpose**: User-friendly shell launcher
+- **Purpose**: User-friendly shell launcher (macOS/Linux/Git Bash/WSL)
 - **Language**: Bash
 - **Features**: Command validation, help system, error checking
-- **Size**: ~124 lines
 - **Dependencies**: bash, python3
+
+### `sync_cruise_logs.bat` / `sync_cruise_logs.ps1`
+- **Purpose**: Native Windows launchers, functionally equivalent to `sync_cruise_logs.sh`
+- **Language**: Batch / PowerShell
+- **Features**: Command validation, help system, error checking - no Bash required
+- **Dependencies**: `python` on PATH
 
 ### `sync_diagnostic.py`
 - **Purpose**: Troubleshoot sync issues
 - **Language**: Python 3
 - **Features**: Sample difference analysis, data type comparison
-- **Size**: ~296 lines
-- **Dependencies**: Same as main sync tool
-
-### `find_sync_differences.py`
-- **Purpose**: Identify all sync differences
-- **Language**: Python 3
-- **Features**: Full table analysis, mismatch reporting
-- **Size**: ~346 lines
 - **Dependencies**: Same as main sync tool
 
 ## 🔧 CONFIGURATION
 
-### Database Paths (in cruise_logs_sync.py)
+### Database Paths (in db_config.py)
 ```python
-# SQLite database location
-SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
+def get_default_db_path() -> str:
+    env_path = os.environ.get('CRUISE_LOGS_DB_PATH')
+    if env_path:
+        return os.path.expanduser(os.path.expandvars(env_path))
+
+    if platform.system() == 'Windows':
+        return os.path.expanduser(os.path.join('~', 'Cruise_Logs', 'Cruise_Logs.db'))
+
+    return os.path.expanduser(os.path.join('~', 'NOAA-GitHub', 'GTMBA-Cruise_Logs', 'Cruise_Logs.db'))
+
+SQLITE_DB_PATH = get_default_db_path()
 
 # MariaDB connection settings
 MARIADB_CONFIG = {
@@ -172,6 +209,9 @@ MARIADB_CONFIG = {
     'charset': 'utf8mb4'
 }
 ```
+
+`cruise_logs_sync.py` imports both of these from `db_config.py`, and also accepts a
+`--db-path` command-line flag that overrides everything else for a single run.
 
 ### Tables to Sync (in cruise_logs_sync.py)
 ```python
@@ -196,9 +236,10 @@ SYNC_TABLES = [
 ## 📝 CUSTOMIZATION
 
 ### To Use with Different Databases
-1. Edit the `SQLITE_DB_PATH` in `cruise_logs_sync.py`
-2. Edit the `MARIADB_CONFIG` in `cruise_logs_sync.py`
-3. Update the `SYNC_TABLES` list as needed
+1. Set the `CRUISE_LOGS_DB_PATH` environment variable (preferred), or pass `--db-path`,
+   or edit `get_default_db_path()` in `db_config.py` if you want to change the defaults
+2. Edit the `MARIADB_CONFIG` in `db_config.py`
+3. Update the `SYNC_TABLES` list in `cruise_logs_sync.py` as needed
 
 ### To Add New Features
 - The sync tool is modular and well-documented
@@ -227,8 +268,9 @@ SYNC_TABLES = [
 
 For the absolute minimum working setup, you only need:
 1. `cruise_logs_sync.py`
-2. `sync_cruise_logs.sh`
-3. `pymysql` Python package
-4. Access to both SQLite and MariaDB databases
+2. `db_config.py`
+3. A launcher - `sync_cruise_logs.sh` (macOS/Linux) **or** `sync_cruise_logs.bat`/`sync_cruise_logs.ps1` (Windows) - or just call `python cruise_logs_sync.py` directly
+4. `pymysql` Python package
+5. Access to both SQLite and MariaDB databases
 
-This gives you full sync functionality with dry-run, status checking, and data synchronization capabilities.
+This gives you full sync functionality with dry-run, status checking, and data synchronization capabilities, on macOS, Linux, or Windows.

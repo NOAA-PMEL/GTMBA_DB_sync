@@ -2,9 +2,8 @@
 """Show all column names for tables in the database"""
 
 import sqlite3
-import os
 
-SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
+from db_config import SQLITE_DB_PATH
 
 TABLES = [
     'Cruise_Info',

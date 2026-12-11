@@ -20,14 +20,7 @@ from getpass import getpass
 from datetime import datetime, date
 from decimal import Decimal
 
-# Configuration
-SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
-MARIADB_CONFIG = {
-    'host': 'cutter.pmel.noaa.gov',
-    'user': 'atlas_adm',
-    'database': 'Cruise_Logs',
-    'charset': 'utf8mb4'
-}
+from db_config import SQLITE_DB_PATH, MARIADB_CONFIG
 
 # Tables that showed differences in dry-run
 TABLES_WITH_DIFFS = [

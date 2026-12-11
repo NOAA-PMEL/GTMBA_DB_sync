@@ -145,13 +145,19 @@ setup_permissions() {
 check_databases() {
     print_step "Checking database access..."
 
-    # Check SQLite database
-    SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
+    # Check SQLite database (honor CRUISE_LOGS_DB_PATH override, same as
+    # db_config.py does for the Python tools)
+    if [[ -n "$CRUISE_LOGS_DB_PATH" ]]; then
+        SQLITE_DB="$CRUISE_LOGS_DB_PATH"
+    else
+        SQLITE_DB="$HOME/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db"
+    fi
     if [[ -f "$SQLITE_DB" ]]; then
         print_success "SQLite database found: $SQLITE_DB"
     else
         print_warning "SQLite database not found: $SQLITE_DB"
-        echo "Make sure the Cruise_Logs repository is cloned and the database exists"
+        echo "Make sure the Cruise_Logs repository is cloned and the database exists,"
+        echo "or set CRUISE_LOGS_DB_PATH to the correct location."
     fi
 
     # Test MariaDB connectivity (optional)

@@ -31,20 +31,13 @@ import pymysql
 import hashlib
 import json
 import argparse
-from datetime import datetime, date
+from datetime import datetime, date, timezone
 from decimal import Decimal
 from getpass import getpass
 from pathlib import Path
 from typing import Dict, List, Tuple, Any, Optional
 
-# Configuration
-SQLITE_DB_PATH = os.path.expanduser("~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db")
-MARIADB_CONFIG = {
-    'host': 'cutter.pmel.noaa.gov',
-    'user': 'atlas_adm',
-    'database': 'Cruise_Logs',
-    'charset': 'utf8mb4'
-}
+from db_config import SQLITE_DB_PATH, MARIADB_CONFIG
 
 # Tables to sync (order matters for foreign key dependencies)
 SYNC_TABLES = [
@@ -63,6 +56,69 @@ SYNC_TABLES = [
     'adcp_rec2',
     'db_version'
 ]
+
+# Formats we've seen in the source SQLite data for date/datetime columns.
+# Tried in order; the first one that parses successfully wins.
+_DATETIME_INPUT_FORMATS = [
+    '%Y-%m-%d %H:%M:%S.%f',
+    '%Y-%m-%dT%H:%M:%S.%f',
+    '%Y-%m-%d %H:%M:%S',
+    '%Y-%m-%dT%H:%M:%S',
+    '%Y-%m-%d',
+    '%m/%d/%Y %H:%M:%S',
+    '%m/%d/%Y %H:%M',
+    '%m/%d/%Y',
+    '%m-%d-%Y',
+]
+
+
+def parse_flexible_datetime(value) -> Optional[datetime]:
+    """Parse a date/datetime value that may arrive in several different
+    textual formats (ISO with 'T' or space separator, with or without
+    fractional seconds or a UTC offset/'Z' suffix, or US-style MM/DD/YYYY)
+    into a naive (timezone-less) datetime object.
+
+    MariaDB DATE/DATETIME/TIMESTAMP columns don't store timezone info, so
+    any timezone-aware value is converted to UTC and then stripped of its
+    tzinfo, matching what MariaDB will actually store.
+
+    Returns None if the value can't be confidently parsed - callers should
+    treat that as "leave the value alone / skip it" rather than guessing,
+    since MySQL will otherwise silently store an invalid value like
+    '0000-00-00 00:00:00' for unparseable date strings (e.g. when a
+    MM/DD/YYYY string is sent to it without reformatting).
+    """
+    if isinstance(value, datetime):
+        if value.tzinfo is not None:
+            return value.astimezone(timezone.utc).replace(tzinfo=None)
+        return value
+    if isinstance(value, date):
+        return datetime(value.year, value.month, value.day)
+
+    str_val = str(value).strip()
+    if not str_val or str_val.lower() in ('none', 'null'):
+        return None
+
+    # Try full ISO 8601 first - this is the only parser here that
+    # understands UTC offsets (e.g. '+00:00') and a trailing 'Z', which
+    # show up in some exported/migrated timestamp data.
+    iso_candidate = str_val[:-1] + '+00:00' if str_val.endswith('Z') else str_val
+    try:
+        parsed = datetime.fromisoformat(iso_candidate)
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+        return parsed
+    except ValueError:
+        pass
+
+    for fmt in _DATETIME_INPUT_FORMATS:
+        try:
+            return datetime.strptime(str_val, fmt)
+        except ValueError:
+            continue
+
+    return None
+
 
 class CruiseLogsSyncError(Exception):
     """Custom exception for sync operations"""
@@ -119,13 +175,19 @@ class CruiseLogsSync:
             if is_sqlite:
                 cursor.execute(f"PRAGMA table_info([{table}])")
                 columns = [row[1] for row in cursor.fetchall()]
-                # Use MariaDB schema for column types if provided
+                # Only include columns that also exist in MariaDB. Columns
+                # present only in SQLite (schema drift) must be excluded
+                # here, not given a fallback type - otherwise the SQLite
+                # row string ends up with more fields than the MariaDB row
+                # string and the checksums can never match, no matter what
+                # the actual shared data looks like.
                 column_info = {}
                 for col in columns:
-                    if mariadb_schema and col in mariadb_schema:
-                        column_info[col] = {'type': mariadb_schema[col], 'name': col}
-                    else:
+                    if mariadb_schema is None:
                         column_info[col] = {'type': 'TEXT', 'name': col}
+                    elif col in mariadb_schema:
+                        column_info[col] = {'type': mariadb_schema[col], 'name': col}
+                    # else: column doesn't exist in MariaDB - skip it
             else:
                 cursor.execute(f"DESCRIBE `{table}`")
                 column_info = {}
@@ -181,6 +243,24 @@ class CruiseLogsSync:
             return value.strftime('%Y-%m-%d')
 
         column_type_upper = column_type.upper()
+
+        # Handle DATE/DATETIME/TIMESTAMP columns specially. SQLite stores
+        # these as free-form text (ISO with 'T', US MM/DD/YYYY, with or
+        # without fractional seconds, etc.), while MariaDB always returns a
+        # real datetime/date object truncated to whole seconds. Parsing the
+        # source string here and re-formatting it the same way MariaDB will
+        # store it keeps the checksum comparison honest - otherwise rows
+        # with these columns never match and get "re-synced" forever.
+        if any(t in column_type_upper for t in ['DATE', 'DATETIME', 'TIMESTAMP']):
+            parsed = parse_flexible_datetime(value)
+            if parsed is None:
+                # Unparseable text - compare as plain normalized text instead
+                # of silently treating it as NULL or a valid date.
+                str_val = str(value).strip()
+                return ' '.join(str_val.split())
+            if column_type_upper == 'DATE':
+                return parsed.strftime('%Y-%m-%d')
+            return parsed.strftime('%Y-%m-%d %H:%M:%S')
 
         # Handle boolean/tinyint columns specially
         if 'TINYINT' in column_type_upper or 'BOOLEAN' in column_type_upper:
@@ -238,6 +318,27 @@ class CruiseLogsSync:
             return None
 
         column_type_upper = column_type.upper()
+
+        # Handle DATE/DATETIME/TIMESTAMP columns - reformat the source value
+        # (which may be US-style MM/DD/YYYY, ISO with 'T', etc.) into the
+        # YYYY-MM-DD[ HH:MM:SS] form MariaDB expects. Without this, MySQL's
+        # lenient (non-strict) date parser silently stores an invalid value
+        # like MM/DD/YYYY as '0000-00-00 00:00:00' instead of raising an
+        # error - permanently corrupting the data and causing endless
+        # re-sync since the corrupted row never matches the source again.
+        if any(t in column_type_upper for t in ['DATE', 'DATETIME', 'TIMESTAMP']):
+            parsed = parse_flexible_datetime(value)
+            if parsed is None:
+                self.log(
+                    f"Warning: could not parse date/time value {value!r} for a "
+                    f"{column_type} column - leaving it NULL instead of risking "
+                    f"an invalid '0000-00-00' write",
+                    'WARNING'
+                )
+                return None
+            if column_type_upper == 'DATE':
+                return parsed.strftime('%Y-%m-%d')
+            return parsed.strftime('%Y-%m-%d %H:%M:%S')
 
         # Handle boolean/tinyint columns - convert to proper integer
         if 'TINYINT' in column_type_upper or 'BOOLEAN' in column_type_upper:
@@ -659,6 +760,8 @@ class CruiseLogsSync:
 
 def main():
     """Main command-line interface"""
+    global SQLITE_DB_PATH
+
     parser = argparse.ArgumentParser(
         description='Cruise Logs Database Synchronization Tool',
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -668,14 +771,22 @@ EXAMPLES:
   %(prog)s --dry-run                # Preview changes without applying
   %(prog)s                          # Sync SQLite to MariaDB
   %(prog)s --direction auto         # Auto-detect sync direction (future)
+  %(prog)s --db-path "C:\\Users\\lake\\Cruise_Logs\\Cruise_Logs.db"
 
-DATABASES:
-  SQLite:  ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
-  MariaDB: atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs
+DATABASE PATH RESOLUTION (first match wins):
+  1. --db-path command line argument
+  2. CRUISE_LOGS_DB_PATH environment variable
+  3. OS default:
+       Windows:      ~\\Cruise_Logs\\Cruise_Logs.db
+       macOS/Linux:  ~/NOAA-GitHub/GTMBA-Cruise_Logs/Cruise_Logs.db
+
+  Current resolved path: {}
+
+MariaDB: atlas_adm@cutter.pmel.noaa.gov/Cruise_Logs
 
 The tool synchronizes oceanographic research data between your local SQLite
 database and the remote MariaDB database on PMEL's cutter server.
-        """
+        """.format(SQLITE_DB_PATH)
     )
 
     parser.add_argument('command', nargs='?', default='sync',
@@ -695,11 +806,19 @@ database and the remote MariaDB database on PMEL's cutter server.
     parser.add_argument('--tables', nargs='+',
                       help='Specific tables to sync (default: all)')
 
+    parser.add_argument('--db-path',
+                      help='Path to the SQLite database file (overrides CRUISE_LOGS_DB_PATH '
+                           'env var and the OS-specific default)')
+
     args = parser.parse_args()
 
     if args.command == 'help':
         parser.print_help()
         return 0
+
+    # Allow overriding the database path from the command line
+    if args.db_path:
+        SQLITE_DB_PATH = os.path.expanduser(os.path.expandvars(args.db_path))
 
     # Initialize sync application
     sync_app = CruiseLogsSync(dry_run=args.dry_run, log_file=args.log_file)
